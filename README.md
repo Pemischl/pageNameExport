@@ -6,7 +6,7 @@ Ein Adobe InDesign ExtendScript (`.jsx`), das Dokumentseiten als JPEGs exportier
 
 1. Beim Start prüft das Script, ob ein Dokument geöffnet ist.
 2. Es öffnet einen Dialog zur Auswahl des Zielordners für die exportierten JPEGs.
-3. Es fragt ab, welche Seiten exportiert werden sollen, und bietet eine Checkbox an, um den Zielordner nach dem Export automatisch zu öffnen.
+3. Es fragt ab, welche Seiten exportiert werden sollen, bietet ein Textfeld für einen optionalen Dateiprefix und eine Checkbox an, um den Zielordner nach dem Export automatisch zu öffnen.
 4. Falls vorhanden und sichtbar, wird die Ebene **"pagename"** vor dem Export ausgeblendet (damit die Namens-Textrahmen nicht mit exportiert werden).
 5. Für jede zu exportierende Seite wird nach einem Textrahmen mit dem Objektformat **"pagename"** gesucht. Dessen Textinhalt wird als Dateiname verwendet (z. B. `Titelseite.jpg`). Wird kein solcher Textrahmen gefunden, wird ersatzweise `Seite_<Nummer>.jpg` verwendet.
 6. Jede Seite wird einzeln als JPEG (Auflösung 72 dpi, Qualität "Hoch") in den gewählten Ordner exportiert.
@@ -36,12 +36,13 @@ Ein Adobe InDesign ExtendScript (`.jsx`), das Dokumentseiten als JPEGs exportier
    - `1-3,6,9` → exportiert Seite 1 bis 3, Seite 6 und Seite 9.
    - `3-` → exportiert alle Seiten ab Seite 3 bis zur letzten Seite.
    - Leeres Feld → exportiert alle Seiten.
-5. Optional: Checkbox **"Open folder after export"** aktiviert lassen, um den Zielordner nach Abschluss automatisch zu öffnen.
-6. Auf OK klicken. Das Script exportiert die gewählten Seiten und zeigt am Ende eine Bestätigung an.
+5. Optional im Feld **"Filename prefix"** einen Prefix eintragen, der jedem exportierten Dateinamen vorangestellt wird (z. B. `Kunde_` → `Kunde_Titelseite.jpg`). Leer lassen, um ohne Prefix zu exportieren.
+6. Optional: Checkbox **"Open folder after export"** aktiviert lassen, um den Zielordner nach Abschluss automatisch zu öffnen.
+7. Auf OK klicken. Das Script exportiert die gewählten Seiten und zeigt am Ende eine Bestätigung an.
 
 ## Exportfilenamen
 
-Der Dateiname jeder exportierten JPEG-Datei entspricht dem Textinhalt des ersten Textrahmens auf der jeweiligen Seite, dem das Objektformat `pagename` zugewiesen ist. Enthält eine Seite keinen solchen Textrahmen, wird als Fallback `Seite_<Seitennummer>.jpg` verwendet.
+Der Dateiname jeder exportierten JPEG-Datei setzt sich aus dem optionalen Prefix und dem Textinhalt des ersten Textrahmens auf der jeweiligen Seite zusammen, dem das Objektformat `pagename` zugewiesen ist. Enthält eine Seite keinen solchen Textrahmen, wird als Fallback `Seite_<Seitennummer>.jpg` verwendet (mit Prefix entsprechend `<Prefix>Seite_<Seitennummer>.jpg`).
 
 ## Fehlerbehandlung
 

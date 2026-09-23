@@ -12,7 +12,8 @@
     5. The script will hide the "pagename" layer if visible before exporting.
     6. Each page is saved as a JPEG with a filename from the text frame using the "pagename" object style.
     7. The export name for each page must be specified inside a text frame on the "pagename" layer.
-    8. You can enable "Open folder after export" to automatically open the export folder after the process is completed.
+    8. Optionally enter a filename prefix that is prepended to every exported filename.
+    9. You can enable "Open folder after export" to automatically open the export folder after the process is completed.
     */
 
     if (app.documents.length === 0) {
@@ -36,14 +37,18 @@
         staticTexts.add({staticLabel: "  - '3-' → Exports all pages from page 3 to the last page."});
         staticTexts.add({staticLabel: "  - '' (empty input) → Exports all pages."});
         var pageInputField = textEditboxes.add({editContents: currentPageNumber.toString(), minWidth: 200});
+        staticTexts.add({staticLabel: "Filename prefix (optional):"});
+        var prefixInputField = textEditboxes.add({editContents: "", minWidth: 200});
         var openFolderCheckbox = checkboxControls.add({checkedState: true, staticLabel: "Open folder after export"});
     }
     var dialogResult = dialog.show();
     var pageInput = "";
+    var filePrefix = "";
     var openFolder = false;
 
     if (dialogResult) {
         pageInput = pageInputField.editContents;
+        filePrefix = prefixInputField.editContents;
         openFolder = openFolderCheckbox.checkedState;
         dialog.destroy();
     } else {
@@ -94,7 +99,7 @@
             }
         }
 
-        var exportFile = new File(exportFolder.fsName + "/" + pageName + ".jpg");
+        var exportFile = new File(exportFolder.fsName + "/" + filePrefix + pageName + ".jpg");
         var jpegExportPrefs = app.jpegExportPreferences;
         jpegExportPrefs.exportResolution = 72;
         jpegExportPrefs.jpegQuality = JPEGOptionsQuality.HIGH;
