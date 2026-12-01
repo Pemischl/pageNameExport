@@ -44,10 +44,22 @@ Ein Adobe InDesign ExtendScript (`.jsx`), das Dokumentseiten als JPEGs exportier
 
 Der Dateiname jeder exportierten JPEG-Datei setzt sich aus dem optionalen Prefix und dem Textinhalt des ersten Textrahmens auf der jeweiligen Seite zusammen, dem das Objektformat `pagename` zugewiesen ist. Enthält eine Seite keinen solchen Textrahmen, wird als Fallback `Seite_<Seitennummer>.jpg` verwendet (mit Prefix entsprechend `<Prefix>Seite_<Seitennummer>.jpg`).
 
+Prefix und Pagename werden automatisch bereinigt: Zeichen, die in Windows-/macOS-Dateinamen nicht erlaubt sind (`\ / : * ? " < > |`), sowie Zeilenumbrüche (z. B. ein Absatzumbruch, der im Textinhalt des Rahmens steckt) werden entfernt. Ist der bereinigte Pagename leer, greift der Fallback `Seite_<Seitennummer>`.
+
 ## Fehlerbehandlung
 
 - Schlägt der Export einer einzelnen Seite fehl (z. B. wegen ungültiger Zeichen im Dateinamen), erscheint eine Fehlermeldung mit der betroffenen Seitenzahl, und das Script fährt mit der nächsten Seite fort.
 - Seitenzahlen außerhalb des gültigen Bereichs werden beim Export übersprungen.
+
+### Fehler -29 / "Uncaught exception" bei `doc.exportFile`
+
+Erscheint statt der normalen Fehlermeldung des Scripts der native InDesign-Dialog "JavaScript Fehler! Fehlernummer: -29" direkt bei der Zeile mit `doc.exportFile(...)`, liegt das fast immer an einem ungültigen resultierenden Dateinamen – z. B. durch ein Zeichen wie `/ \ : * ? " < > |` oder einen unsichtbaren Zeilenumbruch im Textrahmen-Inhalt (`contents` liefert bei mehrzeiligen Textrahmen oft einen abschließenden Absatzumbruch mit). Dieser Fehler entsteht auf Ebene der InDesign-Engine und wird deshalb nicht vom `try/catch` des Scripts abgefangen.
+
+Ab der aktuellen Version bereinigt das Script Prefix und Pagename automatisch (siehe oben), wodurch dieser Fehler behoben sein sollte. Tritt er dennoch auf:
+
+- Prüfen, ob der Textrahmen mit dem Objektformat `pagename` nur einen einzigen, kurzen Text ohne Sonderzeichen enthält.
+- Prüfen, ob der eingegebene Dateiprefix keine der oben genannten Sonderzeichen enthält.
+- Sicherstellen, dass der resultierende Gesamtpfad (Ordner + Prefix + Pagename + `.jpg`) nicht die Pfadlängenbeschränkung des Betriebssystems überschreitet (unter Windows ca. 260 Zeichen).
 
 ## Exporteinstellungen
 

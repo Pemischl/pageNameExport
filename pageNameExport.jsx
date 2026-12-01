@@ -83,6 +83,16 @@
         layer.visible = false;
     }
 
+    function sanitizeFileNamePart(text) {
+        // Remove characters that are invalid in Windows/macOS filenames and
+        // strip line breaks that InDesign text frame contents can include.
+        text = text.replace(/[\\\/:*?"<>|\r\n]/g, "");
+        text = text.replace(/^\s+|\s+$/g, "");
+        return text;
+    }
+
+    filePrefix = sanitizeFileNamePart(filePrefix);
+
     for (var i = 0; i < pagesToExport.length; i++) {
         var pageIndex = pagesToExport[i] - 1;
         if (pageIndex < 0 || pageIndex >= doc.pages.length) {
@@ -97,6 +107,10 @@
                 pageName = textFrames[j].contents;
                 break;
             }
+        }
+        pageName = sanitizeFileNamePart(pageName);
+        if (!pageName) {
+            pageName = "Seite_" + (pageIndex + 1);
         }
 
         var exportFile = new File(exportFolder.fsName + "/" + filePrefix + pageName + ".jpg");
