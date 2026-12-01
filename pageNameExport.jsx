@@ -124,7 +124,6 @@
         // InDesign's JPEG export engine needs the event queue to flush between
         // consecutive exportFile calls, otherwise every export after the first
         // fails with an uncatchable engine error (-29), regardless of page content.
-        app.activeWindow.redraw();
         $.sleep(300);
 
         app.jpegExportPreferences.properties = {
