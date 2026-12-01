@@ -10,10 +10,12 @@
          - "3-" → Exports all pages from page 3 to the last page.
          - "" (empty input) → Exports all pages.
     5. The script will hide the "pagename" layer if visible before exporting.
-    6. Each page is saved as a JPEG with a filename from the text frame using the "pagename" object style.
+    6. Each page is saved as a JPEG or PNG with a filename from the text frame using the "pagename" object style.
     7. The export name for each page must be specified inside a text frame on the "pagename" layer.
     8. Optionally enter a filename prefix that is prepended to every exported filename.
-    9. You can enable "Open folder after export" to automatically open the export folder after the process is completed.
+    9. Choose the export format (JPEG or PNG). Quality/resolution settings are NOT overridden by
+       this script - whatever was used in InDesign's own last manual export (File > Export) is reused.
+    10. You can enable "Open folder after export" to automatically open the export folder after the process is completed.
     */
 
     if (app.documents.length === 0) {
@@ -39,16 +41,20 @@
         var pageInputField = textEditboxes.add({editContents: currentPageNumber.toString(), minWidth: 200});
         staticTexts.add({staticLabel: "Filename prefix (optional):"});
         var prefixInputField = textEditboxes.add({editContents: "", minWidth: 200});
+        staticTexts.add({staticLabel: "Export format:"});
+        var formatDropdown = dropdownlists.add({stringList: ["JPEG", "PNG"], selectedIndex: 0, minWidth: 200});
         var openFolderCheckbox = checkboxControls.add({checkedState: true, staticLabel: "Open folder after export"});
     }
     var dialogResult = dialog.show();
     var pageInput = "";
     var filePrefix = "";
     var openFolder = false;
+    var exportAsPng = false;
 
     if (dialogResult) {
         pageInput = pageInputField.editContents;
         filePrefix = prefixInputField.editContents;
+        exportAsPng = (formatDropdown.selectedIndex === 1);
         openFolder = openFolderCheckbox.checkedState;
         dialog.destroy();
     } else {
@@ -113,7 +119,8 @@
             pageName = "Seite_" + (pageIndex + 1);
         }
 
-        var exportFile = new File(exportFolder.fsName + "/" + filePrefix + pageName + ".jpg");
+        var fileExtension = exportAsPng ? ".png" : ".jpg";
+        var exportFile = new File(exportFolder.fsName + "/" + filePrefix + pageName + fileExtension);
 
         try {
             doc.layoutWindows[0].activePage = page;
@@ -121,20 +128,23 @@
             // Some page/window states don't allow setting the active page; export can still work.
         }
 
-        // InDesign's JPEG export engine needs the event queue to flush between
+        // InDesign's export engine needs the event queue to flush between
         // consecutive exportFile calls, otherwise every export after the first
         // fails with an uncatchable engine error (-29), regardless of page content.
         $.sleep(300);
 
-        app.jpegExportPreferences.properties = {
-            exportResolution: 72,
-            jpegQuality: JPEGOptionsQuality.HIGH,
-            pageString: page.name,
-            jpegExportRange: ExportRangeOrAllPages.EXPORT_RANGE
-        };
+        // Only the page range is set here - quality/resolution/color space etc. are left
+        // untouched so the settings from the last manual export (File > Export) are reused.
+        if (exportAsPng) {
+            app.pngExportPreferences.pageString = page.name;
+            app.pngExportPreferences.pngExportRange = ExportRangeOrAllPages.EXPORT_RANGE;
+        } else {
+            app.jpegExportPreferences.pageString = page.name;
+            app.jpegExportPreferences.jpegExportRange = ExportRangeOrAllPages.EXPORT_RANGE;
+        }
 
         try {
-            doc.exportFile(ExportFormat.JPG, exportFile, false);
+            doc.exportFile(exportAsPng ? ExportFormat.PNG_FORMAT : ExportFormat.JPG, exportFile, false);
         } catch (e) {
             alert("Fehler beim Exportieren von Seite " + (pageIndex + 1) + ": " + e.message);
         }
