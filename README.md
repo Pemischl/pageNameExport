@@ -57,6 +57,7 @@ Erscheint statt der normalen Fehlermeldung des Scripts der native InDesign-Dialo
 
 Mögliche Ursachen und Abhilfen:
 
+- **Mehrere `doc.exportFile`-Aufrufe für JPEG direkt hintereinander in derselben Scriptausführung.** Das ist die häufigste Ursache: Die erste Seite wird erfolgreich exportiert, jeder weitere Export in derselben Schleife bricht unabhängig vom Seiteninhalt mit Fehler -29 ab, weil InDesigns interne JPEG-Export-Engine zwischen zwei Aufrufen Zeit zum "Freigeben" braucht. Das Script ruft deshalb vor jedem Export `app.activeWindow.redraw()` und eine kurze Pause (`$.sleep(300)`) auf, um der Engine diese Zeit zu geben.
 - **Seite ist beim Export nicht die aktive Seite im Dokumentfenster.** Das Script setzt die aktive Seite deshalb vor jedem Export explizit auf die aktuell exportierte Seite.
 - **Restzustand in `app.jpegExportPreferences` aus einem vorherigen Export.** Das Script setzt vor jedem Export alle relevanten Preferences gemeinsam über `properties = {...}` neu, statt sie einzeln zu überschreiben.
 - **Fehlender/beschädigter Verweis (Link) oder eine fehlende Schriftart auf der betroffenen Seite**, der nur beim Rastern für den JPEG-Export auffällt. Prüfen über `Fenster > Hilfsprogramme > Verknüpfungen` bzw. `Schrift > Schriften suchen`.
@@ -64,6 +65,8 @@ Mögliche Ursachen und Abhilfen:
 - **Zu langer Gesamtpfad** (Ordner + Prefix + Pagename + `.jpg`), unter Windows liegt das Limit bei ca. 260 Zeichen.
 
 Zur Eingrenzung hilft ein manueller Test: dieselbe Seite einmal ohne Script über `Datei > Exportieren... > JPEG` exportieren. Tritt der Fehler -29 auch dabei auf, liegt es am Dokument/der Umgebung und nicht am Script.
+
+Hilft die Pause von 300ms nicht zuverlässig, kann der Wert im Script (`$.sleep(300);`) erhöht werden (z. B. auf 500–1000).
 
 ## Exporteinstellungen
 
