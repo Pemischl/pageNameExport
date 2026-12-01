@@ -53,13 +53,17 @@ Prefix und Pagename werden automatisch bereinigt: Zeichen, die in Windows-/macOS
 
 ### Fehler -29 / "Uncaught exception" bei `doc.exportFile`
 
-Erscheint statt der normalen Fehlermeldung des Scripts der native InDesign-Dialog "JavaScript Fehler! Fehlernummer: -29" direkt bei der Zeile mit `doc.exportFile(...)`, liegt das fast immer an einem ungültigen resultierenden Dateinamen – z. B. durch ein Zeichen wie `/ \ : * ? " < > |` oder einen unsichtbaren Zeilenumbruch im Textrahmen-Inhalt (`contents` liefert bei mehrzeiligen Textrahmen oft einen abschließenden Absatzumbruch mit). Dieser Fehler entsteht auf Ebene der InDesign-Engine und wird deshalb nicht vom `try/catch` des Scripts abgefangen.
+Erscheint statt der normalen Fehlermeldung des Scripts der native InDesign-Dialog "JavaScript Fehler! Fehlernummer: -29" direkt bei der Zeile mit `doc.exportFile(...)`, liegt das an einem Fehler auf Ebene der InDesign-Rendering-Engine selbst (nicht an JavaScript) – dieser kann vom `try/catch` des Scripts grundsätzlich nicht abgefangen werden, egal wie das Script aufgebaut ist.
 
-Ab der aktuellen Version bereinigt das Script Prefix und Pagename automatisch (siehe oben), wodurch dieser Fehler behoben sein sollte. Tritt er dennoch auf:
+Mögliche Ursachen und Abhilfen:
 
-- Prüfen, ob der Textrahmen mit dem Objektformat `pagename` nur einen einzigen, kurzen Text ohne Sonderzeichen enthält.
-- Prüfen, ob der eingegebene Dateiprefix keine der oben genannten Sonderzeichen enthält.
-- Sicherstellen, dass der resultierende Gesamtpfad (Ordner + Prefix + Pagename + `.jpg`) nicht die Pfadlängenbeschränkung des Betriebssystems überschreitet (unter Windows ca. 260 Zeichen).
+- **Seite ist beim Export nicht die aktive Seite im Dokumentfenster.** Das Script setzt die aktive Seite deshalb vor jedem Export explizit auf die aktuell exportierte Seite.
+- **Restzustand in `app.jpegExportPreferences` aus einem vorherigen Export.** Das Script setzt vor jedem Export alle relevanten Preferences gemeinsam über `properties = {...}` neu, statt sie einzeln zu überschreiben.
+- **Fehlender/beschädigter Verweis (Link) oder eine fehlende Schriftart auf der betroffenen Seite**, der nur beim Rastern für den JPEG-Export auffällt. Prüfen über `Fenster > Hilfsprogramme > Verknüpfungen` bzw. `Schrift > Schriften suchen`.
+- **Zielordner ist ein Cloud-Sync-Ordner (OneDrive, Dropbox, Netzlaufwerk)** und sperrt die Datei kurzzeitig. Testweise in einen lokalen Ordner (z. B. `C:\Temp`) exportieren.
+- **Zu langer Gesamtpfad** (Ordner + Prefix + Pagename + `.jpg`), unter Windows liegt das Limit bei ca. 260 Zeichen.
+
+Zur Eingrenzung hilft ein manueller Test: dieselbe Seite einmal ohne Script über `Datei > Exportieren... > JPEG` exportieren. Tritt der Fehler -29 auch dabei auf, liegt es am Dokument/der Umgebung und nicht am Script.
 
 ## Exporteinstellungen
 

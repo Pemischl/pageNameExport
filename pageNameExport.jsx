@@ -114,11 +114,19 @@
         }
 
         var exportFile = new File(exportFolder.fsName + "/" + filePrefix + pageName + ".jpg");
-        var jpegExportPrefs = app.jpegExportPreferences;
-        jpegExportPrefs.exportResolution = 72;
-        jpegExportPrefs.jpegQuality = JPEGOptionsQuality.HIGH;
-        jpegExportPrefs.pageString = page.name;
-        jpegExportPrefs.jpegExportRange = ExportRangeOrAllPages.EXPORT_RANGE;
+
+        try {
+            doc.layoutWindows[0].activePage = page;
+        } catch (eActivate) {
+            // Some page/window states don't allow setting the active page; export can still work.
+        }
+
+        app.jpegExportPreferences.properties = {
+            exportResolution: 72,
+            jpegQuality: JPEGOptionsQuality.HIGH,
+            pageString: page.name,
+            jpegExportRange: ExportRangeOrAllPages.EXPORT_RANGE
+        };
 
         try {
             doc.exportFile(ExportFormat.JPG, exportFile, false);
