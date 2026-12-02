@@ -42,7 +42,7 @@
         staticTexts.add({staticLabel: "Filename prefix (optional):"});
         var prefixInputField = textEditboxes.add({editContents: "", minWidth: 200});
         staticTexts.add({staticLabel: "Export format:"});
-        var formatDropdown = dropdownlists.add({stringList: ["JPEG", "PNG"], selectedIndex: 0, minWidth: 200});
+        var formatDropdown = dropdowns.add({stringList: ["JPEG", "PNG"], selectedIndex: 0, minWidth: 200});
         var openFolderCheckbox = checkboxControls.add({checkedState: true, staticLabel: "Open folder after export"});
     }
     var dialogResult = dialog.show();
