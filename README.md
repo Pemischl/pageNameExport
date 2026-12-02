@@ -8,9 +8,11 @@ Ein Adobe InDesign ExtendScript (`.jsx`), das Dokumentseiten als JPEG oder PNG e
 2. Es öffnet einen Dialog zur Auswahl des Zielordners für die exportierten Dateien.
 3. Es fragt ab, welche Seiten exportiert werden sollen, bietet ein Textfeld für einen optionalen Dateiprefix, ein Dropdown zur Wahl des Export-Formats (JPEG oder PNG) sowie eine Checkbox an, um den Zielordner nach dem Export automatisch zu öffnen.
 4. Falls vorhanden und sichtbar, wird die Ebene **"pagename"** vor dem Export ausgeblendet (damit die Namens-Textrahmen nicht mit exportiert werden).
-5. Für jede zu exportierende Seite wird nach einem Textrahmen mit dem Objektformat **"pagename"** gesucht. Dessen Textinhalt wird als Dateiname verwendet (z. B. `Titelseite.jpg`/`Titelseite.png`). Wird kein solcher Textrahmen gefunden, wird ersatzweise `Seite_<Nummer>` verwendet.
-6. Jede Seite wird einzeln im gewählten Format in den Zielordner exportiert. Das Script setzt dabei nur den Seitenbereich; Qualität, Auflösung, Farbraum usw. werden **nicht** überschrieben, sondern aus dem letzten manuellen Export (`Datei > Exportieren...`) übernommen, da InDesign diese Einstellungen pro Format in den Programm-Preferences speichert.
-7. Am Ende erscheint eine Abschlussmeldung; optional wird der Zielordner geöffnet.
+5. Während des Exports zeigt das Script ein kleines Fortschrittsfenster mit Fortschrittsbalken und der aktuell exportierten Seite/Dateiname.
+6. Für jede zu exportierende Seite wird nach einem Textrahmen mit dem Objektformat **"pagename"** gesucht. Dessen Textinhalt wird als Dateiname verwendet (z. B. `Titelseite.jpg`/`Titelseite.png`). Wird kein solcher Textrahmen gefunden, wird ersatzweise `Seite_<Nummer>` verwendet. Ergibt sich für mehrere Seiten derselbe Dateiname, wird er automatisch um `_2`, `_3`, … eindeutig gemacht, damit sich Seiten nicht gegenseitig überschreiben.
+7. Jede Seite wird zunächst unter einem eindeutigen temporären Dateinamen exportiert und danach auf den endgültigen Dateinamen umbenannt (siehe [Exportablauf](#exportablauf)). Das Script setzt dabei nur den Seitenbereich (anhand der absoluten Seitenposition, siehe unten); Qualität, Auflösung, Farbraum usw. werden **nicht** überschrieben, sondern aus dem letzten manuellen Export (`Datei > Exportieren...`) übernommen, da InDesign diese Einstellungen pro Format in den Programm-Preferences speichert.
+8. Während des Exports werden InDesign-eigene Dialoge (z. B. fehlende Schriften/Links) unterdrückt, damit sie den Scriptlauf nicht unterbrechen; danach wird die ursprüngliche Einstellung wiederhergestellt.
+9. Am Ende erscheint – falls Fehler aufgetreten sind – eine Sammelmeldung mit allen betroffenen Seiten, danach eine Abschlussmeldung; optional wird der Zielordner geöffnet.
 
 ## Voraussetzungen
 
@@ -45,28 +47,43 @@ Ein Adobe InDesign ExtendScript (`.jsx`), das Dokumentseiten als JPEG oder PNG e
 
 Der Dateiname jeder exportierten Datei setzt sich aus dem optionalen Prefix und dem Textinhalt des ersten Textrahmens auf der jeweiligen Seite zusammen, dem das Objektformat `pagename` zugewiesen ist. Enthält eine Seite keinen solchen Textrahmen, wird als Fallback `Seite_<Seitennummer>` verwendet (mit Prefix entsprechend `<Prefix>Seite_<Seitennummer>`). Die Dateiendung (`.jpg` oder `.png`) richtet sich nach dem im Dialog gewählten Format.
 
-Prefix und Pagename werden automatisch bereinigt: Zeichen, die in Windows-/macOS-Dateinamen nicht erlaubt sind (`\ / : * ? " < > |`), sowie Zeilenumbrüche (z. B. ein Absatzumbruch, der im Textinhalt des Rahmens steckt) werden entfernt. Ist der bereinigte Pagename leer, greift der Fallback `Seite_<Seitennummer>`.
+Prefix und Pagename werden automatisch bereinigt: Zeichen, die in Windows-/macOS-Dateinamen nicht erlaubt sind (`\ / : * ? " < > |`), unsichtbare Steuerzeichen sowie Zeilenumbrüche (z. B. ein Absatzumbruch oder ein erzwungener Zeilenumbruch, der im Textinhalt des Rahmens steckt) werden entfernt. Ist der bereinigte Pagename leer, greift der Fallback `Seite_<Seitennummer>`.
+
+Erzeugen mehrere Seiten denselben bereinigten Dateinamen (z. B. zwei Seiten mit identischem `pagename`-Text), wird ab der zweiten Seite automatisch `_2`, `_3`, … angehängt, statt die zuvor exportierte Datei zu überschreiben.
+
+## Exportablauf
+
+Jede Seite wird zunächst unter einem eindeutigen temporären Namen (`~idexport_<Zeitstempel>_<Index>.jpg`/`.png`) im Zielordner exportiert. Erst danach wird diese temporäre Datei auf den endgültigen Dateinamen umbenannt (eine evtl. bereits vorhandene Datei mit diesem Namen wird vorher gelöscht). Dieser Umweg vermeidet, dass InDesign direkt in eine gerade erst geschriebene oder durch ein anderes Programm (Virenscanner, Explorer-Vorschau, Cloud-Sync) kurzzeitig gesperrte Datei schreiben muss.
+
+Die zu exportierende Seite wird dem Export über ihre **absolute Seitenposition** (`"+<Seitenzahl>"`, z. B. `"+3"`) mitgeteilt statt über den Seitennamen. Das macht den Export unabhängig von benutzerdefinierten Abschnitten/Seitennummerierungen, bei denen der Seitenname (z. B. `A-1`) nicht der tatsächlichen Position entspricht.
 
 ## Fehlerbehandlung
 
-- Schlägt der Export einer einzelnen Seite fehl (z. B. wegen ungültiger Zeichen im Dateinamen), erscheint eine Fehlermeldung mit der betroffenen Seitenzahl, und das Script fährt mit der nächsten Seite fort.
+- Schlägt der Export oder das Umbenennen einer einzelnen Seite fehl, wird dies gesammelt und am Ende in einer einzigen Meldung mit allen betroffenen Seiten angezeigt; das Script fährt mit den übrigen Seiten fort.
 - Seitenzahlen außerhalb des gültigen Bereichs werden beim Export übersprungen.
+- Während des Exports werden InDesigns eigene Rückfrage-/Warnmeldungen unterdrückt (`app.scriptPreferences.userInteractionLevel = UserInteractionLevels.NEVER_INTERACT`), da ein aufpoppender Dialog mitten im Scriptlauf selbst zu einem nicht abfangbaren Engine-Fehler führen kann. Die ursprüngliche Einstellung wird nach dem Export wiederhergestellt.
 
 ### Fehler -29 / "Uncaught exception" bei `doc.exportFile`
 
 Erscheint statt der normalen Fehlermeldung des Scripts der native InDesign-Dialog "JavaScript Fehler! Fehlernummer: -29" direkt bei der Zeile mit `doc.exportFile(...)`, liegt das an einem Fehler auf Ebene der InDesign-Rendering-Engine selbst (nicht an JavaScript) – dieser kann vom `try/catch` des Scripts grundsätzlich nicht abgefangen werden, egal wie das Script aufgebaut ist.
 
-Mögliche Ursachen und Abhilfen:
+Das typische Muster "erste Seite klappt, jede weitere bricht unabhängig vom Seiteninhalt ab" wird durch folgende Maßnahmen im Script adressiert:
 
-- **Mehrere `doc.exportFile`-Aufrufe direkt hintereinander in derselben Scriptausführung.** Das ist die häufigste Ursache: Die erste Seite wird erfolgreich exportiert, jeder weitere Export in derselben Schleife bricht unabhängig vom Seiteninhalt mit Fehler -29 ab, weil InDesigns interne Export-Engine zwischen zwei Aufrufen Zeit zum "Freigeben" braucht. Das Script fügt deshalb vor jedem Export eine kurze Pause (`$.sleep(300)`) ein, um der Engine diese Zeit zu geben.
-- **Seite ist beim Export nicht die aktive Seite im Dokumentfenster.** Das Script setzt die aktive Seite deshalb vor jedem Export explizit auf die aktuell exportierte Seite.
+- **Unterdrückte Dialoge** während des Exports (siehe oben) – ein von InDesign selbst ausgelöster Dialog (z. B. wegen fehlender Schrift) mitten im Scriptlauf ist eine häufige Ursache für genau diesen Fehler.
+- **Export über temporäre Datei + Umbenennen** statt direkt in den Zielnamen zu schreiben (siehe [Exportablauf](#exportablauf)).
+- **Adressierung über die absolute Seitenposition** (`"+N"`) statt über den (ggf. mehrdeutigen) Seitennamen.
+
+Tritt der Fehler dennoch auf, helfen folgende weitere Prüfungen:
+
 - **Fehlender/beschädigter Verweis (Link) oder eine fehlende Schriftart auf der betroffenen Seite**, der nur beim Rastern für den Export auffällt. Prüfen über `Fenster > Hilfsprogramme > Verknüpfungen` bzw. `Schrift > Schriften suchen`.
 - **Zielordner ist ein Cloud-Sync-Ordner (OneDrive, Dropbox, Netzlaufwerk)** und sperrt die Datei kurzzeitig. Testweise in einen lokalen Ordner (z. B. `C:\Temp`) exportieren.
 - **Zu langer Gesamtpfad** (Ordner + Prefix + Pagename + Dateiendung), unter Windows liegt das Limit bei ca. 260 Zeichen.
 
-Zur Eingrenzung hilft ein manueller Test: dieselbe Seite einmal ohne Script über `Datei > Exportieren... > JPEG` exportieren. Tritt der Fehler -29 auch dabei auf, liegt es am Dokument/der Umgebung und nicht am Script.
+Zur Eingrenzung hilft ein manueller Test: dieselbe Seite einmal ohne Script über `Datei > Exportieren...` exportieren. Tritt der Fehler -29 auch dabei auf, liegt es am Dokument/der Umgebung und nicht am Script.
 
-Hilft die Pause von 300ms nicht zuverlässig, kann der Wert im Script (`$.sleep(300);`) erhöht werden (z. B. auf 500–1000).
+### Debug-Logging
+
+Im Script ist ein optionales Datei-Logging vorbereitet, standardmäßig aber deaktiviert (die `log()`-Funktion ist ein No-op). Zum Debuggen kann der auskommentierte Block am Scriptanfang (unterhalb von `// --- Debug log: ...`) einkommentiert werden; er schreibt dann bei jedem Schritt eine Zeile (Dokumentname, gewählte Seiten, Format, pro Seite die verwendete `pageString`, die JPEG-Preferences, Erfolg/Fehler von `exportFile` usw.) fortlaufend nach `%TEMP%/pageNameExport.log` (bzw. das Äquivalent unter macOS), damit der Ablauf auch nach einem Absturz nachvollziehbar bleibt.
 
 ## Exporteinstellungen
 

@@ -18,6 +18,24 @@
     10. You can enable "Open folder after export" to automatically open the export folder after the process is completed.
     */
 
+    // --- Debug log: each line is flushed immediately so it survives a crash ---
+    // (deaktiviert - zum Debuggen wieder einkommentieren)
+    /*
+    var logFile = new File(Folder.temp.fsName + "/pageNameExport.log");
+    logFile.encoding = "UTF-8";
+    logFile.open("w");
+    logFile.close();
+    function log(msg) {
+        var line = new Date().toTimeString().substr(0, 8) + "  " + msg;
+        $.writeln(line);
+        logFile.open("a");
+        logFile.writeln(line);
+        logFile.close();
+    }
+    log("Start. InDesign " + app.version + ", Script-Version " + app.scriptPreferences.version);
+    */
+    function log(msg) {} // No-op, solange das Logging deaktiviert ist
+
     if (app.documents.length === 0) {
         alert("Bitte ein Dokument öffnen, um das Script auszuführen.");
         return;
@@ -93,11 +111,33 @@
         // Remove characters that are invalid in Windows/macOS filenames and
         // strip line breaks that InDesign text frame contents can include.
         text = text.replace(/[\\\/:*?"<>|\r\n]/g, "");
+        // Strip InDesign special/control characters (e.g. forced line break, tabs, markers).
+        text = text.replace(/[\u0000-\u001F\u007F﻿­​-‍]/g, "");
         text = text.replace(/^\s+|\s+$/g, "");
         return text;
     }
 
     filePrefix = sanitizeFileNamePart(filePrefix);
+
+    // Suppress warning dialogs (missing fonts/links, overwrite etc.) during export -
+    // a dialog popping up inside a scripted export can cause the uncatchable -29 error.
+    var oldInteractionLevel = app.scriptPreferences.userInteractionLevel;
+    app.scriptPreferences.userInteractionLevel = UserInteractionLevels.NEVER_INTERACT;
+    var exportErrors = [];
+    log("Dokument='" + doc.name + "', Seiten=" + doc.pages.length + ", Auswahl=[" + pagesToExport.join(",") +
+        "], PNG=" + exportAsPng + ", Ordner='" + exportFolder.fsName + "'");
+    var usedNames = {};
+    var runStamp = new Date().getTime();
+
+    // Fortschrittsanzeige
+    var progressWin = new Window("palette", "Export");
+    progressWin.orientation = "column";
+    progressWin.alignChildren = "fill";
+    var progressText = progressWin.add("statictext", undefined, "Exportiert: 0/" + pagesToExport.length);
+    progressText.characters = 45;
+    var progressBar = progressWin.add("progressbar", undefined, 0, pagesToExport.length);
+    progressBar.preferredSize.width = 300;
+    progressWin.show();
 
     for (var i = 0; i < pagesToExport.length; i++) {
         var pageIndex = pagesToExport[i] - 1;
@@ -120,34 +160,71 @@
         }
 
         var fileExtension = exportAsPng ? ".png" : ".jpg";
-        var exportFile = new File(exportFolder.fsName + "/" + filePrefix + pageName + fileExtension);
 
-        try {
-            doc.layoutWindows[0].activePage = page;
-        } catch (eActivate) {
-            // Some page/window states don't allow setting the active page; export can still work.
+        progressText.text = "Exportiert: " + (i + 1) + "/" + pagesToExport.length + "  (" + pageName + ")";
+        progressBar.value = i;
+        progressWin.update();
+
+        // Make the final name unique within this run (two pages with the same pagename
+        // would otherwise overwrite each other).
+        var baseName = filePrefix + pageName;
+        var finalName = baseName + fileExtension;
+        var dupCounter = 2;
+        while (usedNames[finalName.toLowerCase()]) {
+            finalName = baseName + "_" + dupCounter + fileExtension;
+            dupCounter++;
         }
+        usedNames[finalName.toLowerCase()] = true;
 
-        // InDesign's export engine needs the event queue to flush between
-        // consecutive exportFile calls, otherwise every export after the first
-        // fails with an uncatchable engine error (-29), regardless of page content.
-        $.sleep(300);
+        // Export to a fresh, unique temp name first, then rename. This avoids InDesign
+        // writing onto an existing / just-written (possibly locked) file.
+        var exportFile = new File(exportFolder.fsName + "/~idexport_" + runStamp + "_" + i + fileExtension);
 
         // Only the page range is set here - quality/resolution/color space etc. are left
         // untouched so the settings from the last manual export (File > Export) are reused.
+        // "+N" addresses the page by absolute position (independent of sections/page names).
+        var absolutePageString = "+" + (pageIndex + 1);
         if (exportAsPng) {
-            app.pngExportPreferences.pageString = page.name;
             app.pngExportPreferences.pngExportRange = ExportRangeOrAllPages.EXPORT_RANGE;
+            app.pngExportPreferences.pageString = absolutePageString;
         } else {
-            app.jpegExportPreferences.pageString = page.name;
             app.jpegExportPreferences.jpegExportRange = ExportRangeOrAllPages.EXPORT_RANGE;
+            app.jpegExportPreferences.pageString = absolutePageString;
+        }
+
+        log("Seite " + (pageIndex + 1) + " (name='" + page.name + "'), pageString=" + absolutePageString +
+            ", Ziel='" + finalName + "', Temp='" + exportFile.fsName + "', tempExists=" + exportFile.exists);
+        if (!exportAsPng) {
+            var jp = app.jpegExportPreferences;
+            log("  JPEG-Prefs: range=" + jp.jpegExportRange + ", res=" + jp.exportResolution +
+                ", quality=" + jp.jpegQuality + ", spread=" + jp.exportingSpread +
+                ", colorSpace=" + jp.jpegColorSpace + ", bleed=" + jp.useDocumentBleeds);
         }
 
         try {
+            log("  exportFile START");
             doc.exportFile(exportAsPng ? ExportFormat.PNG_FORMAT : ExportFormat.JPG, exportFile, false);
+            log("  exportFile OK, tempExists=" + exportFile.exists);
+
+            var targetFile = new File(exportFolder.fsName + "/" + finalName);
+            if (targetFile.exists && !targetFile.remove()) {
+                exportErrors.push("Seite " + (pageIndex + 1) + ": '" + finalName +
+                    "' ist gesperrt, Export liegt als " + exportFile.name);
+            } else if (!exportFile.rename(finalName)) {
+                exportErrors.push("Seite " + (pageIndex + 1) + ": Umbenennen nach '" + finalName +
+                    "' fehlgeschlagen, Export liegt als " + exportFile.name);
+            }
         } catch (e) {
-            alert("Fehler beim Exportieren von Seite " + (pageIndex + 1) + ": " + e.message);
+            log("  CATCH: " + e.number + " " + e.message);
+            exportErrors.push("Seite " + (pageIndex + 1) + ": " + e.message);
         }
+    }
+
+    progressWin.close();
+    app.scriptPreferences.userInteractionLevel = oldInteractionLevel;
+
+    if (exportErrors.length > 0) {
+        alert("Fehler beim Exportieren:\n" + exportErrors.join("\n"));
     }
 
     if (openFolder) {
